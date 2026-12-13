@@ -48,6 +48,23 @@ providers take for a tool's arguments. There are two kinds:
 A definition serializes to JSON with a `kind` of `api` or `method`, and reads back as the right
 type.
 
+## Sending tools to a model
+
+`ToolFormatterFactory.For(provider)` turns definitions into the `tools` value each provider's
+request takes:
+
+```csharp
+var tools = ToolFormatterFactory.For(AIProvider.OpenAI).Format(definitions);
+```
+
+| Provider | Each tool becomes |
+| --- | --- |
+| `OpenAI` (Chat Completions) | `{ "type": "function", "function": { "name", "description", "parameters" } }` |
+| `Claude` (Messages) | `{ "name", "description", "input_schema" }` |
+| `Gemini` | one `{ "functionDeclarations": [ { "name", "description", "parametersJsonSchema" } ] }` for all tools |
+
+For another provider, implement `IToolFormatter`; `ToJsonSchema()` gives the arguments.
+
 ## Rules
 
 - Call `AddAITools()` in every service that marks tools. `[AITool]` throws if it was never
