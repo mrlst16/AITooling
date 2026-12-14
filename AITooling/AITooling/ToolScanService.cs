@@ -21,6 +21,36 @@ internal sealed class ToolScanService(
 {
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        IReadOnlyList<ToolDefinition> definitions;
+        try
+        {
+            definitions = Scan();
+        }
+        catch (Exception exception)
+        {
+            // A scan failure is a mistake in the code: let it stop the service.
+            await NotifyAsync(ExceptionSource.ToolScan, exception, cancellationToken);
+            throw;
+        }
+
+        try
+        {
+            using var scope = services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<IToolDefinitionWriter>().WriteAsync(definitions, cancellationToken);
+            logger.LogInformation("Published {Count} AI tools", definitions.Count);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The service still runs; its tools keep their last written definitions.
+            logger.LogError(exception, "Could not write the {Count} AI tool definitions", definitions.Count);
+            await NotifyAsync(ExceptionSource.DefinitionWrite, exception, cancellationToken);
+        }
+    }
+
+    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    private List<ToolDefinition> Scan()
+    {
         var serializerOptions = services.GetService<IOptions<JsonOptions>>()?.Value.JsonSerializerOptions
             ?? JsonSerializerOptions.Web;
 
@@ -33,24 +63,19 @@ internal sealed class ToolScanService(
         var methodTools = new MethodToolScanner(ToolAssemblies.From(root), serializerOptions)
             .Scan(apiScanner?.ActionMethods);
 
-        // A duplicate name is a mistake in the code: let it stop the service.
         List<ToolDefinition> definitions = [.. apiTools, .. methodTools];
         EnsureUniqueNames(definitions);
-
-        try
-        {
-            using var scope = services.CreateScope();
-            await scope.ServiceProvider.GetRequiredService<IToolDefinitionWriter>().WriteAsync(definitions, cancellationToken);
-            logger.LogInformation("Published {Count} AI tools", definitions.Count);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            // The service still runs; its tools keep their last written definitions.
-            logger.LogError(exception, "Could not write the {Count} AI tool definitions", definitions.Count);
-        }
+        return definitions;
     }
 
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    private async Task NotifyAsync(ExceptionSource source, Exception exception, CancellationToken cancellationToken)
+    {
+        using var scope = services.CreateScope();
+        if (scope.ServiceProvider.GetService<IAIToolingExceptionHandlerFactory>()?.For(source) is { } handler)
+        {
+            await handler.HandleAsync(exception, cancellationToken);
+        }
+    }
 
     /// <exception cref="InvalidOperationException">Two tools share a name.</exception>
     private static void EnsureUniqueNames(IEnumerable<ToolDefinition> definitions)

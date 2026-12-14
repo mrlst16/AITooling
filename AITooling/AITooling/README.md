@@ -48,22 +48,47 @@ providers take for a tool's arguments. There are two kinds:
 A definition serializes to JSON with a `kind` of `api` or `method`, and reads back as the right
 type.
 
-## Sending tools to a model
+## Chatting with tools
 
-`ToolFormatterFactory.For(provider)` turns definitions into the `tools` value each provider's
-request takes:
+`ChatbotBase.SendAsync` runs one turn: it calls the model, runs the tools the model asks for,
+sends back their results, and repeats until the model answers. After `MaxToolRounds` rounds the
+model is asked once more with no tools, so it has to answer. The tools come from your
+`IToolProvider`, for example the ones the signed-in user may use, and only those can run;
+when a tool throws, the model reads back `Error: <message>`.
+
+To handle the exceptions AITooling catches, implement `IAIToolingExceptionHandlerFactory` and
+register it with `AddAIToolingExceptionHandlerFactory<TFactory>()`. Its `For(ExceptionSource)`
+returns the `IAIToolingExceptionHandler` for each place: `ToolCall`, `ModelCall`, `ToolScan` or
+`DefinitionWrite`. Return the same handler for all of them, or null to leave one unhandled.
 
 ```csharp
-var tools = ToolFormatterFactory.For(AIProvider.OpenAI).Format(definitions);
+services.AddToolRunner()
+    .ConfigureHttpClient(c => c.BaseAddress = new Uri("https://my-api/"));
+services.AddChatbot<OpenAIChatbot, MyToolProvider>(o =>
+{
+    o.ApiKey = "...";
+    o.Model = "gpt-5.4-mini";
+});
+
+var result = await chatbot.SendAsync(
+    new ChatRequest(history.Append(ChatMessage.FromUser(text)).ToList(), instructions),
+    cancellationToken);
+// Save result.Added to carry the conversation on.
+// result.Complete is false when the answer was cut off, refused or blocked.
 ```
 
-| Provider | Each tool becomes |
+| Chatbot | API |
 | --- | --- |
-| `OpenAI` (Chat Completions) | `{ "type": "function", "function": { "name", "description", "parameters" } }` |
-| `Claude` (Messages) | `{ "name", "description", "input_schema" }` |
-| `Gemini` | one `{ "functionDeclarations": [ { "name", "description", "parametersJsonSchema" } ] }` for all tools |
+| `OpenAIChatbot` | Chat Completions |
+| `ClaudeChatbot` | Messages |
+| `GeminiChatbot` | `generateContent` |
 
-For another provider, implement `IToolFormatter`; `ToJsonSchema()` gives the arguments.
+For another provider, subclass `ChatbotBase` and fill in `Endpoint`, `Authorize`,
+`FormatTools`, `BuildRequest` and `ParseResponse`.
+
+`ToolRunner` runs the calls. API tools go through the `ToolRunner.ApiClientName` HttpClient; add
+a handler to it that sends the signed-in user's credentials. Method tools run in process: an
+instance method's class comes from DI, or is created with its dependencies.
 
 ## Rules
 
