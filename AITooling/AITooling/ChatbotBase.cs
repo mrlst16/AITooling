@@ -21,7 +21,7 @@ public abstract class ChatbotBase(
     {
         var conversation = new List<ChatMessage>(request.Messages);
         var added = new List<ChatMessage>();
-        var available = await toolProvider.GetToolsAsync(cancellationToken);
+        var available = (await toolProvider.GetToolsAsync(cancellationToken)).Where(tools.CanRun).ToList();
 
         for (var round = 0; ; round++)
         {

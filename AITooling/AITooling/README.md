@@ -1,15 +1,16 @@
 # AITooling
 
-Turns methods into tools an AI model can call. Mark any method with `[AITool]`: a controller
-action, or a method on any other class in the app or the projects it references. Each time the
-service starts, AITooling reads every marked method and hands a definition of each tool to a
-writer you supply, so the stored definitions always match the code.
+Turns code into tools an AI model can call, and runs a chat that calls them. A tool is a
+controller action marked `[AITool]`, or a class that implements `ITool`, marked `[AITool]` and
+registered with `AddTool<T>()`. Each time the service starts, AITooling hands a definition of
+each tool to a writer you supply, so the stored definitions always match the code.
 
 ## Use
 
 ```csharp
 builder.Services.AddControllers();
 builder.Services.AddAITools<MyToolDefinitionWriter>();
+builder.Services.AddTool<SearchJobsTool>();
 ```
 
 ```csharp
@@ -19,10 +20,12 @@ public IActionResult Get(int id) => ...
 ```
 
 ```csharp
-public class JobSearch
+public record SearchJobsArguments(string Query, int Take = 10);
+
+[AITool("SearchJobs", "Finds open jobs whose description matches the query.")]
+public class SearchJobsTool(JobSearch search) : Tool<SearchJobsArguments>
 {
-    [AITool("SearchJobs", "Finds open jobs whose description matches the query.")]
-    public Task<IReadOnlyList<JobMatch>> SearchAsync(string query, int take = 10, CancellationToken cancellationToken = default) => ...
+    protected override Task<string> RunAsync(SearchJobsArguments arguments, CancellationToken cancellationToken) => ...
 }
 ```
 
@@ -42,10 +45,10 @@ providers take for a tool's arguments. There are two kinds:
 
 - `ApiToolDefinition`, for a controller action: the HTTP method, the route (`jobs/{id}`), and
   whether each argument goes in the path, query or body. Call it over HTTP.
-- `MethodToolDefinition`, for any other method: the declaring type's assembly-qualified name, the
-  method name, and whether it is static. Call it in process, resolving the type from DI.
+- `LocalToolDefinition`, for an `ITool` class. It runs only in a service that registered the
+  class: other services leave it out of the tools they offer.
 
-A definition serializes to JSON with a `kind` of `api` or `method`, and reads back as the right
+A definition serializes to JSON with a `kind` of `api` or `local`, and reads back as the right
 type.
 
 ## Chatting with tools
@@ -87,8 +90,8 @@ For another provider, subclass `ChatbotBase` and fill in `Endpoint`, `Authorize`
 `FormatTools`, `BuildRequest` and `ParseResponse`.
 
 `ToolRunner` runs the calls. API tools go through the `ToolRunner.ApiClientName` HttpClient; add
-a handler to it that sends the signed-in user's credentials. Method tools run in process: an
-instance method's class comes from DI, or is created with its dependencies.
+a handler to it that sends the signed-in user's credentials. Local tools run through the `ITool`
+registered under their name. A tool this service can't run is never offered to the model.
 
 ## Rules
 
@@ -99,9 +102,8 @@ instance method's class comes from DI, or is created with its dependencies.
 - Schemas are built with the app's own MVC JSON settings, so property names match what the API
   reads.
 - For an action, only route, query and body parameters are published. Services, headers and form
-  fields are left out: the model cannot supply them. For a method, every parameter is published
-  except a `CancellationToken`; one with a default value is optional.
-- The scan covers the app's assembly, every project in its dependency list and what those
-  reference, leaving out .NET and Microsoft assemblies. A worker with no MVC still publishes its
-  method tools.
+  fields are left out: the model cannot supply them. For a `Tool<TArguments>`, each property of
+  `TArguments` is an argument; a constructor parameter with a default value is optional. An
+  `ITool` that doesn't extend `Tool<TArguments>` takes no arguments.
+- A worker with no MVC still publishes its registered tools.
 - If the writer fails, the error is logged and the service keeps running.

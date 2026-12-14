@@ -4,13 +4,13 @@ using System.Text.Json.Serialization;
 namespace AITooling;
 
 /// <summary>
-/// A method published as a tool: a controller action (<see cref="ApiToolDefinition"/>) or any
-/// other method (<see cref="MethodToolDefinition"/>). Serializes with a <c>kind</c> of
-/// <c>api</c> or <c>method</c>, so an app can store it as one JSON value and read it back.
+/// A published tool: a controller action (<see cref="ApiToolDefinition"/>) or an
+/// <see cref="ITool"/> class (<see cref="LocalToolDefinition"/>). Serializes with a <c>kind</c> of
+/// <c>api</c> or <c>local</c>, so an app can store it as one JSON value and read it back.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "kind")]
 [JsonDerivedType(typeof(ApiToolDefinition), "api")]
-[JsonDerivedType(typeof(MethodToolDefinition), "method")]
+[JsonDerivedType(typeof(LocalToolDefinition), "local")]
 public abstract record ToolDefinition(string Name, string Description)
 {
     /// <summary>The tool's arguments.</summary>

@@ -3,11 +3,12 @@ using System.Text.RegularExpressions;
 namespace AITooling;
 
 /// <summary>
-/// Marks a method as a tool an AI model may call: a controller action, or a method on any other
-/// class. When the app starts, its parameters (and, for an action, its verb and route) are read
-/// and handed to the app's <see cref="IToolDefinitionWriter"/>.
+/// Marks a tool an AI model may call: a controller action, or an <see cref="ITool"/> class
+/// registered with <see cref="ServiceCollectionExtensions.AddTool{TTool}"/>. When the app starts,
+/// its arguments (and, for an action, its verb and route) are read and handed to the app's
+/// <see cref="IToolDefinitionWriter"/>.
 /// </summary>
-[AttributeUsage(AttributeTargets.Method, AllowMultiple = false, Inherited = false)]
+[AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
 public sealed partial class AIToolAttribute : Attribute
 {
     /// <param name="name">

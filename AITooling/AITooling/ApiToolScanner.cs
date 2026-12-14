@@ -13,13 +13,6 @@ public class ApiToolScanner(IApiDescriptionGroupCollectionProvider apiExplorer, 
 {
     private readonly JsonSerializerOptions options = ToolSchemas.ReadOnlyCopy(serializerOptions);
 
-    /// <summary>The methods behind the actions this scanner publishes, so the method scan skips them.</summary>
-    public IEnumerable<System.Reflection.MethodInfo> ActionMethods =>
-        apiExplorer.ApiDescriptionGroups.Items.SelectMany(g => g.Items)
-            .Select(a => a.ActionDescriptor)
-            .OfType<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()
-            .Select(a => a.MethodInfo);
-
     public IReadOnlyList<ApiToolDefinition> Scan()
     {
         var definitions = new List<ApiToolDefinition>();

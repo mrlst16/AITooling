@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PackageId>AITooling</PackageId>
-    <Description>Turns ASP.NET Core controller actions marked [AITool] into tool definitions for AI models: name, description, verb, route and a JSON schema of the parameters, written wherever the app chooses each time it starts.</Description>
+    <Description>Lets AI models call your ASP.NET Core actions and tool classes: publishes their definitions each time the app starts, and runs a chat with OpenAI, Claude or Gemini that calls them.</Description>
     <PackageTags>ai;tools;function-calling;aspnetcore;json-schema</PackageTags>
     <RepositoryUrl>https://github.com/mrlst16/AITooling</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -17,10 +17,6 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.DependencyModel" Version="10.0.0" />
   </ItemGroup>
 
 </Project>

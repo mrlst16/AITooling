@@ -20,6 +20,22 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
+    /// Registers <typeparamref name="TTool"/> under the name in its <see cref="AIToolAttribute"/>,
+    /// so this service publishes it and can run it. Call <see cref="AddAITools{TWriter}"/> first.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The class has no <see cref="AIToolAttribute"/>.</exception>
+    public static IServiceCollection AddTool<TTool>(this IServiceCollection services)
+        where TTool : class, ITool
+    {
+        var tool = typeof(TTool).GetCustomAttributes(typeof(AIToolAttribute), inherit: false).OfType<AIToolAttribute>().FirstOrDefault()
+            ?? throw new InvalidOperationException($"{typeof(TTool).Name} needs an [AITool] attribute to be registered as a tool.");
+
+        services.AddKeyedScoped<ITool, TTool>(tool.Name);
+        services.AddSingleton(new RegisteredTool(typeof(TTool), tool));
+        return services;
+    }
+
+    /// <summary>
     /// Registers <see cref="IToolRunner"/>. Returns the HttpClient builder API tools are called
     /// with: set its base address to your API, and add a handler that sends the signed-in user's
     /// credentials.
